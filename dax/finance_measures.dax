@@ -1,0 +1,111 @@
+// =============================================================
+// Finance DAX Measures — Executive Analytics Suite
+// Power BI Desktop | Path to AVE · 2024
+// =============================================================
+
+
+// ─── REVENUE MEASURES ────────────────────────────────────────
+
+Total Revenue =
+SUMX(
+    revenue_ledger,
+    revenue_ledger[net_revenue_amt]
+)
+
+Revenue MTD =
+CALCULATE(
+    [Total Revenue],
+    DATESMTD(dim_date[Date])
+)
+
+Revenue YTD =
+CALCULATE(
+    [Total Revenue],
+    DATESYTD(dim_date[Date], "12/31")
+)
+
+Revenue PYTD =
+CALCULATE(
+    [Total Revenue],
+    DATESYTD(SAMEPERIODLASTYEAR(dim_date[Date]), "12/31")
+)
+
+Revenue YoY Change =
+[Revenue YTD] - [Revenue PYTD]
+
+Revenue YoY % =
+DIVIDE(
+    [Revenue YoY Change],
+    ABS([Revenue PYTD]),
+    BLANK()
+)
+
+Revenue MoM % =
+VAR CurrentMonth =
+    CALCULATE([Total Revenue], DATESMTD(dim_date[Date]))
+VAR PrevMonth =
+    CALCULATE(
+        [Total Revenue],
+        DATEADD(dim_date[Date], -1, MONTH)
+    )
+RETURN
+    DIVIDE(CurrentMonth - PrevMonth, ABS(PrevMonth), BLANK())
+
+
+// ─── BUDGET MEASURES ─────────────────────────────────────────
+
+Total Budget =
+SUM(budget_master[revised_budget_amt])
+
+Budget Variance =
+[Total Revenue] - [Total Budget]
+
+Budget Variance % =
+DIVIDE(
+    [Budget Variance],
+    ABS([Total Budget]),
+    BLANK()
+)
+
+Budget Utilization % =
+DIVIDE([Total Revenue], [Total Budget], BLANK())
+
+Budget Status =
+SWITCH(
+    TRUE(),
+    [Budget Utilization %] > 1.10, "Over Budget (>10%)",
+    [Budget Utilization %] > 1.00, "Over Budget",
+    [Budget Utilization %] < 0.80, "Under Utilized",
+    "On Track"
+)
+
+
+// ─── EXPENSE MEASURES ────────────────────────────────────────
+
+Total Expenses =
+SUMX(
+    general_ledger,
+    general_ledger[debit_amount] - general_ledger[credit_amount]
+)
+
+Expense Ratio =
+DIVIDE([Total Expenses], NULLIF([Total Revenue], 0), BLANK())
+
+Operating Surplus =
+[Total Revenue] - [Total Expenses]
+
+Operating Margin % =
+DIVIDE([Operating Surplus], [Total Revenue], BLANK())
+
+
+// ─── DYNAMIC KPI CARD ────────────────────────────────────────
+
+Selected Metric Value =
+SWITCH(
+    SELECTEDVALUE(kpi_selector[Metric]),
+    "Revenue",         [Total Revenue],
+    "Budget Variance", [Budget Variance],
+    "Expenses",        [Total Expenses],
+    "Operating Margin",[Operating Margin %],
+    BLANK()
+)

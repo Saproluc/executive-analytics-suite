@@ -1,0 +1,119 @@
+// =============================================================
+// Student Analytics DAX Measures — Executive Analytics Suite
+// Power BI Desktop | Path to AVE · 2024
+// =============================================================
+
+
+// ─── ENROLLMENT MEASURES ─────────────────────────────────────
+
+Total Enrolled =
+DISTINCTCOUNT(enrollments[student_id])
+
+Active Students =
+CALCULATE(
+    [Total Enrolled],
+    students[current_status] = "Active"
+)
+
+Graduated Students =
+CALCULATE(
+    [Total Enrolled],
+    students[current_status] = "Graduated"
+)
+
+Withdrawn Students =
+CALCULATE(
+    [Total Enrolled],
+    students[current_status] = "Withdrawn"
+)
+
+Enrollment YoY Change =
+VAR ThisYear =
+    CALCULATE([Total Enrolled], dim_date[academic_year] = MAX(dim_date[academic_year]))
+VAR LastYear =
+    CALCULATE([Total Enrolled], dim_date[academic_year] = MAX(dim_date[academic_year]) - 1)
+RETURN
+    DIVIDE(ThisYear - LastYear, ABS(LastYear), BLANK())
+
+
+// ─── ACADEMIC PERFORMANCE ────────────────────────────────────
+
+Avg Semester GPA =
+AVERAGEX(
+    enrollments,
+    enrollments[gpa_semester]
+)
+
+Avg Cumulative GPA =
+AVERAGEX(
+    enrollments,
+    enrollments[gpa_cumulative]
+)
+
+Credit Completion Rate =
+DIVIDE(
+    SUMX(enrollments, enrollments[credits_earned]),
+    SUMX(enrollments, enrollments[credits_attempted]),
+    BLANK()
+)
+
+Students on Probation =
+CALCULATE(
+    [Total Enrolled],
+    enrollments[academic_standing] = "Probation"
+)
+
+Probation Rate % =
+DIVIDE([Students on Probation], [Active Students], BLANK())
+
+
+// ─── AT-RISK TRACKING ────────────────────────────────────────
+
+At Risk Students =
+CALCULATE(
+    COUNTROWS(enrollments),
+    OR(
+        enrollments[gpa_cumulative] < 2.0,
+        enrollments[attendance_rate_pct] < 75
+    )
+)
+
+At Risk % =
+DIVIDE([At Risk Students], [Active Students], BLANK())
+
+At Risk Alert =
+IF([At Risk %] > 0.10, "⚠ Action Required", "✔ Within Range")
+
+
+// ─── RETENTION ───────────────────────────────────────────────
+
+Retention Rate % =
+DIVIDE(
+    CALCULATE(
+        [Total Enrolled],
+        students[current_status] IN {"Active", "Graduated"}
+    ),
+    [Total Enrolled],
+    BLANK()
+)
+
+Retention vs Benchmark =
+[Retention Rate %] - 0.85  // 85% institutional benchmark
+
+
+// ─── FINANCIAL AID ───────────────────────────────────────────
+
+Scholarship Recipients =
+CALCULATE(
+    [Total Enrolled],
+    enrollments[scholarship_flag] = 1
+)
+
+Financial Aid Recipients =
+CALCULATE(
+    [Total Enrolled],
+    enrollments[financial_aid_flag] = 1
+)
+
+Aid Coverage % =
+DIVIDE([Financial Aid Recipients], [Active Students], BLANK())

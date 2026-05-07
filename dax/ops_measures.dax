@@ -1,0 +1,102 @@
+// =============================================================
+// Operations DAX Measures — Executive Analytics Suite
+// Power BI Desktop | Path to AVE · 2024
+// =============================================================
+
+
+// ─── TICKET / ACTIVITY MEASURES ──────────────────────────────
+
+Total Tickets =
+COUNTROWS(tickets)
+
+Tickets Resolved =
+CALCULATE(
+    [Total Tickets],
+    tickets[sla_status] = "Met"
+)
+
+Tickets Breached =
+CALCULATE(
+    [Total Tickets],
+    tickets[sla_status] = "Breached"
+)
+
+Tickets Open =
+CALCULATE(
+    [Total Tickets],
+    tickets[current_status] = "Open"
+)
+
+Resolution Rate % =
+DIVIDE([Tickets Resolved], [Total Tickets], BLANK())
+
+
+// ─── SLA COMPLIANCE ──────────────────────────────────────────
+
+SLA Compliance % =
+DIVIDE(
+    CALCULATE(
+        COUNTROWS(tickets),
+        tickets[sla_status] = "Met"
+    ),
+    CALCULATE(
+        COUNTROWS(tickets),
+        tickets[sla_status] IN {"Met", "Breached"}
+    ),
+    BLANK()
+)
+
+SLA Compliance Target =
+0.95  // 95% target — update via parameter table if needed
+
+SLA Traffic Light =
+SWITCH(
+    TRUE(),
+    [SLA Compliance %] >= [SLA Compliance Target],        "Green",
+    [SLA Compliance %] >= [SLA Compliance Target] - 0.05, "Amber",
+    "Red"
+)
+
+
+// ─── RESPONSE & RESOLUTION TIME ──────────────────────────────
+
+Avg Response Time (mins) =
+AVERAGEX(
+    tickets,
+    tickets[response_time_mins]
+)
+
+Avg Resolution Time (hrs) =
+AVERAGEX(
+    tickets,
+    tickets[resolution_time_hrs]
+)
+
+Resolution Time vs Target =
+[Avg Resolution Time (hrs)] - SELECTEDVALUE(sla_definitions[target_resolution_hrs])
+
+
+// ─── STAFF UTILIZATION ───────────────────────────────────────
+
+Avg Staff Utilization % =
+AVERAGE(staff_shifts[utilization_pct])
+
+Overtime Headcount =
+CALCULATE(
+    COUNTROWS(staff_shifts),
+    staff_shifts[overtime_flag] = 1
+)
+
+Overtime Rate % =
+DIVIDE([Overtime Headcount], COUNTROWS(staff_shifts), BLANK())
+
+
+// ─── TREND / COMPARISON ──────────────────────────────────────
+
+Tickets WoW Change =
+VAR ThisWeek =
+    CALCULATE([Total Tickets], DATESINPERIOD(dim_date[Date], MAX(dim_date[Date]), -7, DAY))
+VAR LastWeek =
+    CALCULATE([Total Tickets], DATESINPERIOD(dim_date[Date], MAX(dim_date[Date]) - 7, -7, DAY))
+RETURN
+    DIVIDE(ThisWeek - LastWeek, ABS(LastWeek), BLANK())
